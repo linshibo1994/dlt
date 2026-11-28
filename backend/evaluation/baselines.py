@@ -252,3 +252,84 @@ class DirichletBaseline:
                 ),
             },
         )
+
+
+# ==================== 精确超几何基线（组合数，不采样） ====================
+
+def hypergeometric_probability(
+    population: int,
+    successes: int,
+    draws: int,
+    min_hits: int,
+) -> float:
+    """超几何分布 P(X >= min_hits)，全部用组合数精确计算。
+
+    X = 从 population 个号码中抽取 draws 个、落入 successes 个中奖号码的个数。
+    """
+    for name, value in (("population", population), ("successes", successes), ("draws", draws)):
+        if not isinstance(value, Integral):
+            raise ValueError(f"{name} 必须为整数")
+        if value < 0:
+            raise ValueError(f"{name} 不能为负数")
+    if successes > population or draws > population:
+        raise ValueError("successes/draws 不能超过 population")
+    if not isinstance(min_hits, Integral):
+        raise ValueError("min_hits 必须为整数")
+
+    lower = max(0, min_hits)
+    upper = min(successes, draws)
+    if lower > upper:
+        return 0.0
+
+    total = math.comb(population, draws)
+    hit_count = 0
+    for hits in range(lower, upper + 1):
+        hit_count += math.comb(successes, hits) * math.comb(population - successes, draws - hits)
+    return hit_count / total
+
+
+def hypergeometric_expected_hits(population: int, successes: int, draws: int) -> float:
+    """超几何分布期望命中数 draws * successes / population。"""
+    if population <= 0:
+        raise ValueError("population 必须为正数")
+    return draws * successes / population
+
+
+def front_baseline() -> Dict[str, float]:
+    """前区随机基线：命中 >=3 概率与期望命中数。"""
+    return {
+        "front_ge3_rate": hypergeometric_probability(
+            FRONT_POOL_SIZE, FRONT_BALLS_PER_DRAW, FRONT_BALLS_PER_DRAW, 3
+        ),
+        "front_avg": hypergeometric_expected_hits(
+            FRONT_POOL_SIZE, FRONT_BALLS_PER_DRAW, FRONT_BALLS_PER_DRAW
+        ),
+    }
+
+
+def back_baseline() -> Dict[str, float]:
+    """后区随机基线：命中 >=1 概率与期望命中数。"""
+    return {
+        "back_ge1_rate": hypergeometric_probability(
+            BACK_POOL_SIZE, BACK_BALLS_PER_DRAW, BACK_BALLS_PER_DRAW, 1
+        ),
+        "back_avg": hypergeometric_expected_hits(
+            BACK_POOL_SIZE, BACK_BALLS_PER_DRAW, BACK_BALLS_PER_DRAW
+        ),
+    }
+
+
+def hypergeometric_baseline() -> Dict[str, Any]:
+    """单注 5+2 的精确随机基线，供评测接口直接返回。"""
+    front = front_baseline()
+    back = back_baseline()
+    return {
+        "front_ge3_rate": front["front_ge3_rate"],
+        "front_avg": front["front_avg"],
+        "back_ge1_rate": back["back_ge1_rate"],
+        "back_avg": back["back_avg"],
+        "note": (
+            "精确超几何分布（组合数计算，非采样估算）：前区从 35 选 5，"
+            "后区从 12 选 2；假设单注 5+2、号码等概率独立抽取。"
+        ),
+    }

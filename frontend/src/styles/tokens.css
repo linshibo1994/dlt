@@ -1,0 +1,254 @@
+/* ==========================================================================
+   dlt · STUB design tokens
+   方向 A「票根」：浅色纸面，一墨一朱。所有颜色、字号、间距、动效都从这里取。
+   规则：组件里禁止出现十六进制色值；只有本文件允许写颜色。
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Plex Mono';
+  src: url('/fonts/ibm-plex-mono-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plex Mono';
+  src: url('/fonts/ibm-plex-mono-500.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plex Mono';
+  src: url('/fonts/ibm-plex-mono-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* ---------- 1. 纸面与墨 ---------- */
+  --desk: #d9d7d0;
+  --desk-grid: rgba(25, 26, 22, 0.045);
+  --paper: #f6f5f1;
+  --paper-2: #efece5; /* 次级纸面：表格行、抽屉内页 */
+  --stub: #eae8e1; /* 存根/票根栏 */
+  --sunken: #e2dfd6; /* 输入框、未选中格 */
+  --ink-block: #191a16; /* 反白块 */
+
+  /* ---------- 2. 文字（纸上四阶） ---------- */
+  --text-1: #191a16; /* 16.0:1 正文/标题 */
+  --text-2: #4a4c43; /* 8.0:1 次级说明 */
+  --text-3: #66685e; /* 5.0:1 图注、单位 */
+  --text-4: #8e8f86; /* 3.0:1 仅 disabled / 装饰 */
+  --text-inv: #f6f5f1;
+  --text-inv-2: #c9c7bd;
+
+  /* ---------- 3. 印章色（一主一朱 + 两辅） ---------- */
+  --ink-blue: #17356b; /* 11.0:1 主色：链接、选中、主按钮 */
+  --ink-blue-soft: #dde3ee; /* 浅底 */
+  --stamp: #c0182a; /* 5.65:1 印朱：命中、中奖、开始预测 */
+  --stamp-soft: #f3dcdd;
+  --green: #226b47; /* 5.9:1 通过/正常（不表示涨跌） */
+  --green-soft: #dce8e0;
+  --ochre: #8a6100; /* 5.08:1 低置信、样本不足 */
+  --ochre-soft: #f0e4c9;
+
+  /* ---------- 4. 描边 ---------- */
+  --rule-hair: #c9c6bc; /* 表格内线 */
+  --rule: #a8a49a; /* 分组线 */
+  --rule-strong: #191a16; /* 票框 */
+  --rule-on-dark: #2f3329;
+  --focus: #17356b;
+  --focus-offset: #f6f5f1;
+
+  /* ---------- 5. 号码球 ---------- */
+  --ball-front-bg: #f6f5f1;
+  --ball-front-fg: #191a16;
+  --ball-front-line: #191a16;
+  --ball-back-bg: #191a16;
+  --ball-back-fg: #f6f5f1;
+  --ball-back-line: #191a16;
+  --ball-hit-line: #c0182a;
+  --ball-hit-fg: #c0182a;
+  --ball-miss-line: #c9c6bc;
+  --ball-miss-fg: #a8a49a;
+  --ball-dan: #c0182a;
+  --ball-tuo: #17356b;
+
+  /* ---------- 6. 图表 ---------- */
+  --c-1: #17356b;
+  --c-2: #c0182a;
+  --c-3: #226b47;
+  --c-4: #8a6100;
+  --c-5: #66685e;
+  --c-6: #a8a49a;
+  --c-grid: #dcd9d0;
+  --c-axis: #8e8f86;
+  --c-baseline: #c0182a;
+  --c-area: rgba(23, 53, 107, 0.08);
+
+  /* ---------- 7. 状态（错误靠形态，不只靠色） ---------- */
+  --ok: #226b47;
+  --warn: #8a6100;
+  --err: #c0182a;
+  --hatch: repeating-linear-gradient(
+    45deg,
+    rgba(192, 24, 42, 0.22) 0 1px,
+    transparent 1px 6px
+  );
+
+  /* ---------- 8. 阴影：只有两种，且都不是"光" ---------- */
+  --shadow-1: 0 1px 0 #b9b6ac;
+  --shadow-2: 0 12px 32px -12px rgba(25, 26, 22, 0.28);
+  --shadow-inset: inset 0 0 0 1px var(--rule-hair);
+
+  /* ---------- 9. 字体 ---------- */
+  --font-num: 'Plex Mono', ui-monospace, 'SF Mono', SFMono-Regular, Menlo,
+    Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Source Han Sans SC',
+    'Noto Sans CJK SC', sans-serif;
+  --font-serif: 'Songti SC', 'Source Han Serif SC', 'Noto Serif CJK SC',
+    STSong, serif;
+
+  /* 字阶（base 14） */
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-28: 28px;
+  --fs-40: 40px;
+  --lh-tight: 1.15;
+  --lh-snug: 1.35;
+  --lh-body: 1.55;
+  --lh-loose: 1.7;
+
+  /* ---------- 10. 间距（4 的倍数） ---------- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+
+  /* ---------- 11. 形状：只有 0 / 2 / 4 / 全圆 ---------- */
+  --r-0: 0;
+  --r-1: 2px;
+  --r-2: 4px;
+  --r-full: 999px;
+  --bw-1: 1px;
+  --bw-2: 2px;
+
+  /* ---------- 12. 布局 ---------- */
+  --sidebar-w: 216px;
+  --sidebar-w-collapsed: 56px;
+  --header-h: 56px;
+  --toolbar-h: 40px;
+  --gutter: 16px;
+  --page-pad: 24px;
+  --max-w: 1560px;
+  --stripe: 6px; /* 票根虚线留白 */
+
+  /* ---------- 13. 动效：三档，一个曲线 ---------- */
+  --dur-1: 80ms; /* 按下、hover 变色 */
+  --dur-2: 160ms; /* 行出现、抽屉、tab */
+  --dur-3: 240ms; /* 大位移、转场 */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.3, 0, 1, 1);
+  --ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
+
+  --z-header: 30;
+  --z-drawer: 50;
+  --z-modal: 60;
+  --z-toast: 70;
+
+  color-scheme: light;
+}
+
+/* ==========================================================================
+   深色（值班台）：同一套票，夜班灯下。对比度仍全部达标。
+   ========================================================================== */
+[data-theme='dark'] {
+  --desk: #101210;
+  --desk-grid: rgba(246, 245, 241, 0.04);
+  --paper: #191b17;
+  --paper-2: #1f221d;
+  --stub: #20231e;
+  --sunken: #141613;
+  --ink-block: #f0efe7;
+
+  --text-1: #f2f1ea; /* 15.2:1 */
+  --text-2: #c2c4b8; /* 9.6:1 */
+  --text-3: #8e9187; /* 5.4:1 */
+  --text-4: #6a6d64; /* 3.3:1 仅 disabled */
+  --text-inv: #141613;
+  --text-inv-2: #3a3e35;
+
+  --ink-blue: #8fa9dc; /* 7.1:1 */
+  --ink-blue-soft: #232c3d;
+  --stamp: #e86a73; /* 5.4:1 */
+  --stamp-soft: #351f22;
+  --green: #7fb89a; /* 7.8:1 */
+  --green-soft: #1e2c25;
+  --ochre: #d8b45a; /* 8.9:1 */
+  --ochre-soft: #302818;
+
+  --rule-hair: #2e322b;
+  --rule: #43483e;
+  --rule-strong: #8b9086;
+  --rule-on-dark: #2f3329;
+  --focus: #8fa9dc;
+  --focus-offset: #191b17;
+
+  --ball-front-bg: #191b17;
+  --ball-front-fg: #f2f1ea;
+  --ball-front-line: #c2c4b8;
+  --ball-back-bg: #f2f1ea;
+  --ball-back-fg: #141613;
+  --ball-back-line: #f2f1ea;
+  --ball-hit-line: #e86a73;
+  --ball-hit-fg: #e86a73;
+  --ball-miss-line: #43483e;
+  --ball-miss-fg: #6a6d64;
+  --ball-dan: #e86a73;
+  --ball-tuo: #8fa9dc;
+
+  --c-1: #8fa9dc;
+  --c-2: #e86a73;
+  --c-3: #7fb89a;
+  --c-4: #d8b45a;
+  --c-5: #c2c4b8;
+  --c-6: #6a6d64;
+  --c-grid: #2a2e27;
+  --c-axis: #8e9187;
+  --c-baseline: #e86a73;
+  --c-area: rgba(143, 169, 220, 0.12);
+
+  --ok: #7fb89a;
+  --warn: #d8b45a;
+  --err: #e86a73;
+  --hatch: repeating-linear-gradient(
+    45deg,
+    rgba(232, 106, 115, 0.26) 0 1px,
+    transparent 1px 6px
+  );
+
+  --shadow-1: 0 1px 0 #000000;
+  --shadow-2: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
+
+  color-scheme: dark;
+}
+
+/* 系统偏好：未手动选择时跟随 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    /* 由 ui store 在挂载时解析，这里只做首帧防白闪 */
+    color-scheme: dark;
+  }
+}

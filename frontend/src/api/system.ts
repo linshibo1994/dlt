@@ -1,12 +1,21 @@
-import request from './index'
-import type { ApiResponse, SystemInfo, HealthStatus } from '@/types'
+import { del, get } from './index'
+import type { HealthStatus, SystemInfo } from '@/types'
 
-// Get system info
-export const getSystemInfo = () => {
-  return request.get<any, ApiResponse<SystemInfo>>('/system/info')
+interface CallOptions {
+  signal?: AbortSignal
+  timeout?: number
 }
 
-// Health check
-export const checkHealth = () => {
-  return request.get<any, ApiResponse<HealthStatus>>('/system/health')
-}
+export const getSystemInfo = (opts: CallOptions = {}) =>
+  get<SystemInfo>('/system/info', { signal: opts.signal, timeout: 10_000 })
+
+/** 真实健康检查。状态条、离线提示、重试按钮都只依赖它。 */
+export const checkHealth = (opts: CallOptions = {}) =>
+  get<HealthStatus>('/system/health', { signal: opts.signal, timeout: 5_000 })
+
+/** 清理服务端缓存（不动 data/ 原始数据与日志） */
+export const clearServerCache = (opts: CallOptions = {}) =>
+  del<{ cleared: number; freed_mb: number }>('/system/cache', {
+    signal: opts.signal,
+    timeout: 30_000
+  })

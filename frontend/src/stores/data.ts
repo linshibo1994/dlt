@@ -1,109 +1,148 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
-import type { DataStats, LotteryResult } from '@/types'
-import { getDataStats, getLatestData, updateLotteryData, type DataUpdateResult } from '@/api/data'
+import { computed, ref } from 'vue'
+import { describe } from '@/api'
+import {
+  getDataStats,
+  getHistoryData,
+  getLatestData,
+  updateLotteryData
+} from '@/api/data'
+import type {
+  DataHistoryPage,
+  DataStats,
+  DataUpdateResult,
+  LotteryResult
+} from '@/types'
 
+/**
+ * 开奖数据：唯一来源就是后端 /api/data/*。
+ * 这里不做任何本地计算，也不缓存假值——拿不到就是 null，由页面显示"—"。
+ */
 export const useDataStore = defineStore('data', () => {
-  // 状态
-  const status = ref<DataStats | null>(null)
-  const latestResult = ref<LotteryResult | null>(null)
-  const isLoading = ref(false)
-  const isUpdating = ref(false)
-  const lastUpdateResult = ref<DataUpdateResult | null>(null)
-  const hasAutoUpdated = ref(false)
-  let autoUpdatePromise: Promise<{ success: boolean; message: string; data?: DataUpdateResult }> | null = null
+  const latest = ref<LotteryResult | null>(null)
+  const stats = ref<DataStats | null>(null)
+  const history = ref<DataHistoryPage | null>(null)
 
-  // 获取数据状态
-  const fetchStatus = async () => {
+  const historyQuery = ref({ page: 1, pageSize: 20, q: '' })
+
+  const loadingLatest = ref(false)
+  const loadingStats = ref(false)
+  const loadingHistory = ref(false)
+  const updating = ref(false)
+
+  const latestError = ref<string | null>(null)
+  const statsError = ref<string | null>(null)
+  const historyError = ref<string | null>(null)
+  const updateError = ref<string | null>(null)
+
+  const loadedAt = ref<number | null>(null)
+
+  const totalPeriods = computed(() => stats.value?.total_periods ?? null)
+  const dateRange = computed(() => stats.value?.date_range ?? null)
+
+  /** 顶部展示用："25128 期 · 2026-11-08" */
+  const latestLabel = computed(() =>
+    latest.value ? `${latest.value.issue} 期 · ${latest.value.date}` : null
+  )
+
+  const isFresh = computed(() => {
+    if (!loadedAt.value) return false
+    return Date.now() - loadedAt.value < 5 * 60 * 1000
+  })
+
+  async function loadLatest(force = false) {
+    if (loadingLatest.value) return latest.value
+    if (!force && latest.value && isFresh.value) return latest.value
+    loadingLatest.value = true
+    latestError.value = null
     try {
-      isLoading.value = true
-      const response = await getDataStats()
-      if (response.success) {
-        status.value = response.data
-      }
+      latest.value = await getLatestData()
+      loadedAt.value = Date.now()
+      return latest.value
     } catch (error) {
-      console.error('获取数据状态失败:', error)
+      latestError.value = describe(error).message
+      return null
     } finally {
-      isLoading.value = false
+      loadingLatest.value = false
     }
   }
 
-  // 获取最新开奖结果
-  const fetchLatestResult = async () => {
+  async function loadStats(force = false) {
+    if (loadingStats.value) return stats.value
+    if (!force && stats.value) return stats.value
+    loadingStats.value = true
+    statsError.value = null
     try {
-      const response = await getLatestData()
-      if (response.success) {
-        latestResult.value = response.data
-      }
+      stats.value = await getDataStats()
+      return stats.value
     } catch (error) {
-      console.error('获取最新结果失败:', error)
-    }
-  }
-
-  // 更新数据（从官网爬取）
-  const updateData = async (): Promise<{ success: boolean; message: string; data?: DataUpdateResult }> => {
-    try {
-      isUpdating.value = true
-      const response = await updateLotteryData()
-      if (response.success) {
-        lastUpdateResult.value = response.data
-        // 更新后重新获取最新数据
-        await fetchLatestResult()
-        await fetchStatus()
-        return { success: true, message: response.message, data: response.data }
-      }
-      return { success: false, message: response.message || '更新失败' }
-    } catch (error: any) {
-      console.error('更新数据失败:', error)
-      return { success: false, message: error.message || '更新数据失败' }
+      statsError.value = describe(error).message
+      return null
     } finally {
-      isUpdating.value = false
+      loadingStats.value = false
     }
   }
 
-  // 页面打开或浏览器刷新时自动增量更新一次
-  const autoUpdateLatestData = async (): Promise<{ success: boolean; message: string; data?: DataUpdateResult }> => {
-    if (autoUpdatePromise) {
-      return autoUpdatePromise
+  async function loadHistory(patch: Partial<typeof historyQuery.value> = {}) {
+    historyQuery.value = { ...historyQuery.value, ...patch }
+    loadingHistory.value = true
+    historyError.value = null
+    try {
+      history.value = await getHistoryData({
+        page: historyQuery.value.page,
+        pageSize: historyQuery.value.pageSize,
+        q: historyQuery.value.q || undefined
+      })
+      return history.value
+    } catch (error) {
+      historyError.value = describe(error).message
+      return null
+    } finally {
+      loadingHistory.value = false
     }
+  }
 
-    if (hasAutoUpdated.value) {
-      return {
-        success: true,
-        message: '已完成本次页面自动更新',
-        data: lastUpdateResult.value || undefined
-      }
+  async function refreshAll() {
+    await Promise.allSettled([loadLatest(true), loadStats(true)])
+  }
+
+  async function update(): Promise<DataUpdateResult | null> {
+    if (updating.value) return null
+    updating.value = true
+    updateError.value = null
+    try {
+      const result = await updateLotteryData()
+      await refreshAll()
+      return result
+    } catch (error) {
+      updateError.value = describe(error).message
+      return null
+    } finally {
+      updating.value = false
     }
-
-    hasAutoUpdated.value = true
-    autoUpdatePromise = updateData()
-      .then((result) => {
-        if (!result.success) {
-          hasAutoUpdated.value = false
-        }
-        return result
-      })
-      .catch((error) => {
-        hasAutoUpdated.value = false
-        throw error
-      })
-      .finally(() => {
-        autoUpdatePromise = null
-      })
-
-    return autoUpdatePromise
   }
 
   return {
-    status,
-    latestResult,
-    isLoading,
-    isUpdating,
-    lastUpdateResult,
-    hasAutoUpdated,
-    fetchStatus,
-    fetchLatestResult,
-    updateData,
-    autoUpdateLatestData
+    latest,
+    stats,
+    history,
+    historyQuery,
+    loadingLatest,
+    loadingStats,
+    loadingHistory,
+    updating,
+    latestError,
+    statsError,
+    historyError,
+    updateError,
+    loadedAt,
+    totalPeriods,
+    dateRange,
+    latestLabel,
+    loadLatest,
+    loadStats,
+    loadHistory,
+    refreshAll,
+    update
   }
 })

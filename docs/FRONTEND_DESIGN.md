@@ -1,758 +1,169 @@
-# 大乐透智能预测系统 - 前端设计文档
-
-## 1. 设计概述
-
-### 1.1 设计风格
-**Cyberpunk + Glassmorphism (赛博朋克 + 玻璃拟态)**
-
-结合科技感的霓虹灯效果与现代玻璃拟态设计，打造沉浸式的彩票预测体验。
-
-### 1.2 技术栈
-
-| 类别 | 技术 | 版本 | 说明 |
-|------|------|------|------|
-| 框架 | Vue | 3.5+ | Composition API + script setup |
-| 语言 | TypeScript | 5.0+ | 类型安全 |
-| 构建 | Vite | 6.0+ | 极速构建 |
-| UI库 | Naive UI | 2.38+ | 80+组件，暗色主题 |
-| 样式 | Tailwind CSS | 4.0+ | 原子化CSS |
-| 图表 | Apache ECharts | 5.5+ | 数据可视化 |
-| 动画 | GSAP | 3.12+ | 高性能动画 |
-| 数字动效 | @number-flow/vue | latest | 数字滚动 |
-| 状态管理 | Pinia | 2.1+ | Vue官方推荐 |
-| 路由 | Vue Router | 4.3+ | SPA路由 |
-| HTTP | Axios | 1.6+ | API请求 |
-
-## 2. 色彩系统
-
-### 2.1 主色调
-
-```css
-:root {
-  /* 背景色 */
-  --bg-primary: #0a0a1a;
-  --bg-secondary: #1a1a3e;
-  --bg-card: rgba(26, 26, 62, 0.6);
-
-  /* 霓虹色 */
-  --neon-blue: #00d4ff;
-  --neon-blue-dark: #0099ff;
-  --neon-purple: #ff00ff;
-  --neon-purple-dark: #9d00ff;
-  --neon-green: #00ff88;
-  --neon-yellow: #ffff00;
-  --neon-red: #ff3366;
-
-  /* 前区球色 (霓虹蓝) */
-  --ball-front-primary: #00d4ff;
-  --ball-front-secondary: #0099ff;
-  --ball-front-glow: 0 0 20px rgba(0, 212, 255, 0.6);
-
-  /* 后区球色 (霓虹紫) */
-  --ball-back-primary: #ff00ff;
-  --ball-back-secondary: #9d00ff;
-  --ball-back-glow: 0 0 20px rgba(255, 0, 255, 0.6);
-
-  /* 文字色 */
-  --text-primary: #ffffff;
-  --text-secondary: rgba(255, 255, 255, 0.7);
-  --text-muted: rgba(255, 255, 255, 0.4);
-
-  /* 边框色 */
-  --border-glow: rgba(0, 212, 255, 0.3);
-  --border-default: rgba(255, 255, 255, 0.1);
-}
-```
-
-### 2.2 渐变效果
-
-```css
-/* 主背景渐变 */
-.bg-gradient-main {
-  background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0a0a1a 100%);
-}
-
-/* 卡片背景 */
-.glass-card {
-  background: rgba(26, 26, 62, 0.6);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(0, 212, 255, 0.2);
-  box-shadow: 0 0 30px rgba(0, 212, 255, 0.1);
-}
-
-/* 霓虹边框 */
-.neon-border {
-  border: 1px solid transparent;
-  background: linear-gradient(#1a1a3e, #1a1a3e) padding-box,
-              linear-gradient(135deg, #00d4ff, #ff00ff) border-box;
-}
-```
-
-## 3. 页面结构
-
-### 3.1 整体布局
-
-```
-+----------------------------------------------------------+
-|                      Header                               |
-+----------+-----------------------------------------------+
-|          |                                               |
-|          |                                               |
-|  Sidebar |              Main Content                     |
-|          |                                               |
-|          |                                               |
-+----------+-----------------------------------------------+
-```
-
-### 3.2 页面导航
-
-| 页面 | 路由 | 图标 | 说明 |
-|------|------|------|------|
-| Dashboard | / | HomeOutline | 系统概览 |
-| Prediction | /predict | DiceOutline | 号码预测 |
-| Analysis | /analysis | BarChartOutline | 数据分析 |
-| Compare | /compare | GitCompareOutline | 批量对比 |
-| Settings | /settings | SettingsOutline | 系统设置 |
-
-## 4. 核心组件设计
-
-### 4.1 GlassCard 玻璃卡片
-
-```vue
-<template>
-  <div class="glass-card" :class="{ 'glow': glow }">
-    <div v-if="title" class="card-header">
-      <h3 class="card-title">{{ title }}</h3>
-      <slot name="header-extra" />
-    </div>
-    <div class="card-content">
-      <slot />
-    </div>
-  </div>
-</template>
-
-<style scoped>
-.glass-card {
-  background: rgba(26, 26, 62, 0.6);
-  backdrop-filter: blur(20px);
-  border-radius: 16px;
-  border: 1px solid rgba(0, 212, 255, 0.2);
-  padding: 24px;
-  transition: all 0.3s ease;
-}
-
-.glass-card:hover {
-  border-color: rgba(0, 212, 255, 0.4);
-  box-shadow: 0 0 30px rgba(0, 212, 255, 0.15);
-}
-
-.glass-card.glow {
-  box-shadow: 0 0 40px rgba(0, 212, 255, 0.2);
-}
-</style>
-```
-
-### 4.2 LotteryBall 彩球组件
-
-```vue
-<template>
-  <div
-    class="lottery-ball"
-    :class="[type, { 'animate': animate }]"
-  >
-    <span class="ball-number">{{ number }}</span>
-  </div>
-</template>
-
-<style scoped>
-.lottery-ball {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  font-size: 18px;
-  transition: all 0.3s ease;
-}
-
-/* 前区球 - 霓虹蓝 */
-.lottery-ball.front {
-  background: linear-gradient(135deg, #00d4ff 0%, #0099ff 100%);
-  box-shadow: 0 0 20px rgba(0, 212, 255, 0.6),
-              inset 0 -3px 10px rgba(0, 0, 0, 0.2);
-  color: #0a0a1a;
-}
-
-/* 后区球 - 霓虹紫 */
-.lottery-ball.back {
-  background: linear-gradient(135deg, #ff00ff 0%, #9d00ff 100%);
-  box-shadow: 0 0 20px rgba(255, 0, 255, 0.6),
-              inset 0 -3px 10px rgba(0, 0, 0, 0.2);
-  color: #0a0a1a;
-}
-
-/* 入场动画 */
-.lottery-ball.animate {
-  animation: ballPop 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-}
-
-@keyframes ballPop {
-  0% { transform: scale(0) rotate(-180deg); opacity: 0; }
-  50% { transform: scale(1.2) rotate(0deg); }
-  100% { transform: scale(1) rotate(0deg); opacity: 1; }
-}
-
-/* 悬停效果 */
-.lottery-ball:hover {
-  transform: scale(1.1);
-  box-shadow: 0 0 30px rgba(0, 212, 255, 0.8);
-}
-</style>
-```
-
-### 4.3 PredictionProgress 预测进度组件
-
-```vue
-<template>
-  <div class="prediction-progress">
-    <!-- 进度环 -->
-    <div class="progress-ring">
-      <svg viewBox="0 0 100 100">
-        <circle class="progress-bg" cx="50" cy="50" r="45" />
-        <circle
-          class="progress-bar"
-          cx="50" cy="50" r="45"
-          :style="{ strokeDashoffset: dashOffset }"
-        />
-      </svg>
-      <div class="progress-text">
-        <NumberFlow :value="percentage" />%
-      </div>
-    </div>
-
-    <!-- 步骤列表 -->
-    <div class="steps">
-      <div
-        v-for="(step, index) in steps"
-        :key="index"
-        class="step"
-        :class="{ 'active': index === currentStep, 'completed': index < currentStep }"
-      >
-        <div class="step-indicator">
-          <div v-if="index < currentStep" class="check-icon">check</div>
-          <div v-else class="step-number">{{ index + 1 }}</div>
-        </div>
-        <span class="step-label">{{ step }}</span>
-      </div>
-    </div>
-  </div>
-</template>
-
-<style scoped>
-.progress-ring {
-  width: 120px;
-  height: 120px;
-  position: relative;
-}
-
-.progress-ring svg {
-  transform: rotate(-90deg);
-}
-
-.progress-bg {
-  fill: none;
-  stroke: rgba(0, 212, 255, 0.1);
-  stroke-width: 8;
-}
-
-.progress-bar {
-  fill: none;
-  stroke: url(#gradient);
-  stroke-width: 8;
-  stroke-linecap: round;
-  stroke-dasharray: 283;
-  transition: stroke-dashoffset 0.5s ease;
-}
-
-.progress-text {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 24px;
-  font-weight: bold;
-  color: #00d4ff;
-  text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
-}
-
-.step.active .step-indicator {
-  background: linear-gradient(135deg, #00d4ff, #ff00ff);
-  box-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
-}
-
-.step.completed .step-indicator {
-  background: #00ff88;
-}
-</style>
-```
-
-### 4.4 AnimatedNumber 数字动效
-
-```vue
-<template>
-  <NumberFlow
-    :value="value"
-    :format="format"
-    class="animated-number"
-  />
-</template>
-
-<script setup lang="ts">
-import NumberFlow from '@number-flow/vue'
-
-defineProps<{
-  value: number
-  format?: Intl.NumberFormatOptions
-}>()
-</script>
-
-<style scoped>
-.animated-number {
-  font-variant-numeric: tabular-nums;
-  color: #00d4ff;
-  text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
-}
-</style>
-```
-
-## 5. 页面设计
-
-### 5.1 Dashboard 首页
-
-**布局结构**：
-```
-+------------------+------------------+------------------+
-|   系统状态卡片   |   最新开奖结果   |    快速预测     |
-+------------------+------------------+------------------+
-|                                                       |
-|              历史数据走势图 (ECharts)                  |
-|                                                       |
-+---------------------------+---------------------------+
-|     号码频率分布          |      冷热号分析           |
-+---------------------------+---------------------------+
-```
-
-**关键功能**：
-- 实时系统状态显示（CPU/内存/GPU使用率）
-- 最新开奖结果展示（带动效）
-- 一键快速预测入口
-- 历史数据走势图
-- 号码频率分布热力图
-
-### 5.2 Prediction 预测页面 (核心)
-
-**布局结构**：
-```
-+-------------------------------------------------------+
-|                    方法选择区域                        |
-|  [频率分析] [马尔可夫] [LSTM] [集成预测] [更多...]    |
-+-------------------------------------------------------+
-|                                                       |
-|  +-------------------+  +---------------------------+ |
-|  |                   |  |                           | |
-|  |   参数配置面板    |  |      预测结果展示区       | |
-|  |                   |  |                           | |
-|  |  - 分析期数       |  |   前区: 01 05 12 23 35   | |
-|  |  - 生成注数       |  |   后区: 03 08            | |
-|  |  - 加速模式       |  |                           | |
-|  |  - 复式选项       |  |   置信度: 0.85           | |
-|  |                   |  |                           | |
-|  +-------------------+  +---------------------------+ |
-|                                                       |
-+-------------------------------------------------------+
-|                    预测进度动画                        |
-|  [数据加载] -> [特征提取] -> [模型计算] -> [结果生成]  |
-+-------------------------------------------------------+
-```
-
-**动效设计**：
-1. **方法选择动效**：悬停时卡片上浮 + 边框发光
-2. **参数调整动效**：滑块拖动时数值实时变化
-3. **预测进度动效**：
-   - 环形进度条渐变填充
-   - 步骤指示器依次点亮
-   - 当前步骤脉冲动画
-4. **结果展示动效**：
-   - 号码球依次弹出（stagger动画）
-   - 数字滚动显示置信度
-   - 背景粒子效果
-
-### 5.3 Analysis 数据分析页面
-
-**布局结构**：
-```
-+-------------------------------------------------------+
-|                    分析维度选择                        |
-|  [频率分析] [冷热分析] [遗漏分析] [走势分析]          |
-+-------------------------------------------------------+
-|                                                       |
-|  +-------------------------+  +---------------------+ |
-|  |                         |  |                     | |
-|  |    主图表区域           |  |   数据统计面板      | |
-|  |    (ECharts)            |  |                     | |
-|  |                         |  |   - 出现次数        | |
-|  |                         |  |   - 平均遗漏        | |
-|  |                         |  |   - 最大遗漏        | |
-|  |                         |  |                     | |
-|  +-------------------------+  +---------------------+ |
-|                                                       |
-+-------------------------------------------------------+
-|                    号码详情表格                        |
-+-------------------------------------------------------+
-```
-
-**图表类型**：
-- 柱状图：号码出现频率
-- 热力图：号码冷热分布
-- 折线图：遗漏值走势
-- 散点图：号码关联分析
-
-### 5.4 Compare 批量对比页面
-
-**布局结构**：
-```
-+-------------------------------------------------------+
-|                    对比配置面板                        |
-|  期号输入  预测方法  分析期数  对比次数  [开始对比]   |
-+-------------------------------------------------------+
-|                                                       |
-|  +-------------------------+  +---------------------+ |
-|  |                         |  |                     | |
-|  |    对比结果统计         |  |   中奖等级分布      | |
-|  |                         |  |   (饼图/环形图)     | |
-|  |    总对比次数: 100      |  |                     | |
-|  |    中奖次数: 23         |  |                     | |
-|  |    中奖率: 23%          |  |                     | |
-|  |                         |  |                     | |
-|  +-------------------------+  +---------------------+ |
-|                                                       |
-+-------------------------------------------------------+
-|                    详细结果表格                        |
-|  序号 | 预测号码 | 开奖号码 | 中奖等级 | 命中详情    |
-+-------------------------------------------------------+
-```
-
-### 5.5 Settings 设置页面
-
-**布局结构**：
-```
-+-------------------------------------------------------+
-|                    设置分类导航                        |
-|  [系统设置] [预测配置] [显示设置] [关于系统]          |
-+-------------------------------------------------------+
-|                                                       |
-|  系统设置:                                            |
-|  - 数据源选择                                         |
-|  - 缓存管理                                           |
-|  - 硬件加速配置                                       |
-|                                                       |
-|  预测配置:                                            |
-|  - 默认分析期数                                       |
-|  - 默认预测方法                                       |
-|  - 置信度阈值                                         |
-|                                                       |
-|  显示设置:                                            |
-|  - 主题切换 (暗色/亮色)                               |
-|  - 动画开关                                           |
-|  - 语言选择                                           |
-|                                                       |
-+-------------------------------------------------------+
-```
-
-## 6. 动画规范
-
-### 6.1 入场动画
-
-```javascript
-// 使用GSAP实现入场动画
-import gsap from 'gsap'
-
-// 页面入场
-gsap.from('.page-content', {
-  opacity: 0,
-  y: 30,
-  duration: 0.6,
-  ease: 'power3.out'
-})
-
-// 卡片依次入场
-gsap.from('.glass-card', {
-  opacity: 0,
-  y: 50,
-  stagger: 0.1,
-  duration: 0.8,
-  ease: 'power3.out'
-})
-
-// 号码球弹出
-gsap.from('.lottery-ball', {
-  scale: 0,
-  rotation: -180,
-  stagger: 0.1,
-  duration: 0.5,
-  ease: 'back.out(1.7)'
-})
-```
-
-### 6.2 交互动画
-
-```css
-/* 按钮悬停 */
-.btn-primary {
-  transition: all 0.3s ease;
-}
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0 30px rgba(0, 212, 255, 0.4);
-}
-
-/* 卡片悬停 */
-.glass-card {
-  transition: all 0.3s ease;
-}
-.glass-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(0, 212, 255, 0.4);
-}
-
-/* 脉冲效果 */
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-.pulsing {
-  animation: pulse 2s infinite;
-}
-```
-
-### 6.3 加载动画
-
-```vue
-<template>
-  <div class="loading-overlay">
-    <div class="loading-spinner">
-      <div class="spinner-ring"></div>
-      <div class="spinner-ring"></div>
-      <div class="spinner-ring"></div>
-    </div>
-    <p class="loading-text">{{ message }}</p>
-  </div>
-</template>
-
-<style scoped>
-.spinner-ring {
-  position: absolute;
-  width: 60px;
-  height: 60px;
-  border: 3px solid transparent;
-  border-radius: 50%;
-  animation: spin 1.5s linear infinite;
-}
-
-.spinner-ring:nth-child(1) {
-  border-top-color: #00d4ff;
-  animation-delay: 0s;
-}
-
-.spinner-ring:nth-child(2) {
-  border-right-color: #ff00ff;
-  animation-delay: 0.2s;
-}
-
-.spinner-ring:nth-child(3) {
-  border-bottom-color: #00ff88;
-  animation-delay: 0.4s;
-}
-
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-</style>
-```
-
-## 7. API接口设计
-
-### 7.1 预测相关
-
-```typescript
-// 获取预测方法列表
-GET /api/predict/methods
-
-// 执行预测
-POST /api/predict
-{
-  method: string,
-  periods: number,
-  count: number,
-  compound?: boolean,
-  frontCount?: number,
-  backCount?: number,
-  acceleration?: string
-}
-
-// 获取预测进度 (SSE)
-GET /api/predict/progress/:taskId
-```
-
-### 7.2 数据相关
-
-```typescript
-// 获取数据状态
-GET /api/data/status
-
-// 获取最新开奖
-GET /api/data/latest
-
-// 更新数据
-POST /api/data/update
-
-// 获取历史数据
-GET /api/data/history?page=1&limit=20
-```
-
-### 7.3 分析相关
-
-```typescript
-// 频率分析
-GET /api/analysis/frequency?periods=500
-
-// 冷热分析
-GET /api/analysis/hot-cold?periods=500
-
-// 遗漏分析
-GET /api/analysis/missing?periods=500
-```
-
-## 8. 目录结构
-
-```
-frontend/
-|-- public/
-|   |-- favicon.ico
-|   |-- logo.svg
-|-- src/
-|   |-- api/                    # API接口
-|   |   |-- index.ts
-|   |   |-- predict.ts
-|   |   |-- data.ts
-|   |   |-- analysis.ts
-|   |-- assets/                 # 静态资源
-|   |   |-- images/
-|   |   |-- fonts/
-|   |-- components/             # 通用组件
-|   |   |-- common/
-|   |   |   |-- GlassCard.vue
-|   |   |   |-- LotteryBall.vue
-|   |   |   |-- AnimatedNumber.vue
-|   |   |   |-- LoadingSpinner.vue
-|   |   |-- layout/
-|   |   |   |-- AppLayout.vue
-|   |   |   |-- Sidebar.vue
-|   |   |   |-- Header.vue
-|   |   |-- charts/
-|   |   |   |-- FrequencyChart.vue
-|   |   |   |-- TrendChart.vue
-|   |   |   |-- HeatmapChart.vue
-|   |   |-- prediction/
-|   |   |   |-- MethodSelector.vue
-|   |   |   |-- ParamsPanel.vue
-|   |   |   |-- ResultDisplay.vue
-|   |   |   |-- ProgressAnimation.vue
-|   |-- views/                  # 页面组件
-|   |   |-- Dashboard.vue
-|   |   |-- Prediction.vue
-|   |   |-- Analysis.vue
-|   |   |-- Compare.vue
-|   |   |-- Settings.vue
-|   |-- stores/                 # Pinia状态管理
-|   |   |-- index.ts
-|   |   |-- predict.ts
-|   |   |-- data.ts
-|   |   |-- settings.ts
-|   |-- router/                 # 路由配置
-|   |   |-- index.ts
-|   |-- styles/                 # 全局样式
-|   |   |-- variables.css
-|   |   |-- global.css
-|   |   |-- animations.css
-|   |-- utils/                  # 工具函数
-|   |   |-- request.ts
-|   |   |-- format.ts
-|   |   |-- animation.ts
-|   |-- App.vue
-|   |-- main.ts
-|-- index.html
-|-- vite.config.ts
-|-- tailwind.config.ts
-|-- tsconfig.json
-|-- package.json
-```
-
-## 9. 性能优化
-
-### 9.1 代码分割
-
-```typescript
-// 路由懒加载
-const routes = [
-  {
-    path: '/',
-    component: () => import('./views/Dashboard.vue')
-  },
-  {
-    path: '/predict',
-    component: () => import('./views/Prediction.vue')
-  }
-]
-```
-
-### 9.2 图片优化
-
-- 使用WebP格式
-- 实现懒加载
-- 使用适当尺寸
-
-### 9.3 缓存策略
-
-- API响应缓存
-- 静态资源长期缓存
-- Service Worker支持
-
-## 10. 响应式设计
-
-### 10.1 断点设置
-
-```css
-/* Tailwind CSS断点 */
-sm: 640px   /* 手机横屏 */
-md: 768px   /* 平板 */
-lg: 1024px  /* 小笔记本 */
-xl: 1280px  /* 桌面 */
-2xl: 1536px /* 大屏 */
-```
-
-### 10.2 移动端适配
-
-- 侧边栏可折叠
-- 表格横向滚动
-- 触摸友好的按钮尺寸
-- 简化的移动端布局
+# 前端设计规范 v2 · 票根（STUB）
+
+> 本文取代 2025 年的赛博朋克版本（`docs/FRONTEND_DESIGN.md` 旧稿）。
+> 旧稿里的霓虹描边、玻璃卡、发光阴影、渐变文字、全页淡入**一律废止**；
+> 若代码与本文冲突，以本文为准，并回头改代码。
+
+- 技术栈：Vue 3.5 + TypeScript + Vite 7 + Naive UI（按需 import）+ ECharts 6（按需注册）+ Pinia。
+- 设计方向：**浅色纸面，一墨一朱**。纸负责"这件事发生过"，墨负责"这一行是什么"，朱只负责"这一处命中了"。
+- 一句话原则：**界面上的每个数字都必须能指向它的来源**，否则删掉或标成 `—`。
 
 ---
 
-**文档版本**: v1.0.0
-**创建日期**: 2024-12-09
-**设计风格**: Cyberpunk + Glassmorphism
+## 1. 为什么不是"再换个皮肤"
+
+旧版本的 AI 味来自三件事，配色只排第三：
+
+1. **假数据**：KPI 写死、"系统正常"常绿、遗漏值用 `Math.random()`、0–1 置信度当 0–100。换成什么皮肤都还是"生成感"。
+2. **模板语法**：玻璃卡 + 霓虹渐变 + 发光阴影 + hover 抬升 + 全页淡入上移 + 卡片 stagger。这些是模板的指纹。
+3. **没有网格**：13 种字号、13 种圆角、142 处硬编码色值、`tabular-nums` 零处——数字不对齐，眼睛就知道"这不是正经台账"。
+
+因此 v2 的第一条规则不是配色，而是**只允许有来源的数字**；第二条是**几何收敛**；第三条才是颜色。
+
+---
+
+## 2. 颜色
+
+唯一允许写色值的文件是 `frontend/src/styles/tokens.css`。组件里出现 `#rrggbb`、`rgba()` 就是 bug（`naive-theme.ts` 例外，它必须把同一批色值以字面量交给 Naive）。
+
+### 2.1 浅色（默认）
+
+| 用途 | Token | 值 | 对比度 |
+| --- | --- | --- | --- |
+| 桌面（页面外层） | `--desk` | `#D9D7D0` | — |
+| 票面（主表面） | `--paper` | `#F6F5F1` | 与 `--text-1` 16:1 |
+| 次级纸面（表格行） | `--paper-2` | `#EFECE5` | — |
+| 存根（右栏、票根区） | `--stub` | `#EAE8E1` | — |
+| 凹槽（输入框） | `--sunken` | `#E2DFD6` | — |
+| 反白块 | `--ink-block` | `#191A16` | — |
+| 正文 / 标题 | `--text-1` | `#191A16` | 16.0:1 |
+| 次级说明 | `--text-2` | `#4A4C43` | 8.0:1 |
+| 图注 / 单位 | `--text-3` | `#66685E` | 5.0:1 |
+| 禁用 / 装饰 | `--text-4` | `#8E8F86` | 3.0:1（不得用于正文） |
+| 主色（链接、选中、主按钮） | `--ink-blue` | `#17356B` | 11.0:1 |
+| 印朱（命中、中奖、开始预测） | `--stamp` | `#C0182A` | 5.65:1 |
+| 印绿（正常、通过） | `--green` | `#226B47` | 5.9:1 |
+| 赭黄（低置信、样本不足） | `--ochre` | `#8A6100` | 5.08:1 |
+
+描边三阶：`--rule-hair #C9C6BC`（表格内线）、`--rule #A8A49A`（分组）、`--rule-strong #191A16`（票框）。
+
+### 2.2 深色
+
+深色不是"反色"，是把纸换成墨：`--paper #191B17`、`--paper-2 #202219`、`--stub #1C1E19`、`--sunken #14160F`，文字提到 `#F2F1EA / #CFCDC2 / #A8A79C`，主色提亮为 `#8FA9DC`，朱色提亮为 `#E4646E`（对深底 4.8:1）。
+
+切换只发生在 `document.documentElement.dataset.theme`，由 `stores/ui.ts` 负责；图表在主题变化时销毁重建（`ChartFrame` 已实现），不做 CSS 滤镜。
+
+### 2.3 铁律
+
+- **朱色只给四件事**：命中、中奖、开始预测、当前期高亮。它不是"强调色"。
+- **错误不靠色相**：错误是 1.5px 朱框 + 45° 斜纹（`.error-box`），与"命中"的实心朱章在形态上区分，色盲可读。
+- **绿不表示涨跌**：绿=通过/正常。彩票语境里"涨"是误导。
+- 任何"准确率"旁边必须能看到随机基线（超几何精确值：前区 ≥3 命中 1.39%，后区 ≥1 命中 31.82%）。
+
+---
+
+## 3. 字体与数字
+
+- 数字与拉丁：**IBM Plex Mono**（自托管，latin 子集，400/500/600，`/public/fonts/*.woff2`，共约 44KB）。等宽字自带对齐，顺便消灭"数字跳舞"。
+- 中文：系统黑体栈（`--font-sans`）。
+- 11–12px 图注可用系统宋体（`--font-serif`），这是"印刷品"的次级线索。
+- 混排一律 `font-family: var(--font-num), var(--font-sans)`：数字用 Plex，汉字回落到系统黑体。
+- **所有数字加 `.num`**（= `font-variant-numeric: tabular-nums lining-nums`）。表格、指标、耗时、注数、金额，一个都不能漏。
+- 字阶只有 8 级：`11 / 12 / 13 / 14 / 16 / 20 / 28 / 40`。40 每页最多一处。
+- 中文标题 `letter-spacing: 0`（加字距是拉丁习惯，中文会散）；≤14px 的中文标题用 500 而不是 600。
+
+---
+
+## 4. 几何
+
+- 圆角只有 `0 / 2px / 4px / 999px`（`--r-0/1/2/full`）。**没有 8/12/16/24**——这一条单独就能去掉大半模板感。
+- 阴影只有两种：`--shadow-1: 0 1px 0 #B9B6AC`（纸的厚度）、`--shadow-2: 0 12px 32px -12px rgba(25,26,22,.28)`（浮层）。禁止外发光、彩色阴影、玻璃模糊、渐变文字、hover 位移。
+- 栅格：12 列，gutter 16，页边 24，`max-width: 1560`。断点 1180 / 760 只在 `global.css` 定义。
+- 骨架：侧栏 216（折叠 56）、顶栏 56、工具条 40；表格行高 28 / 32 / 40。
+- 号码球 34×34：前区纸白 + 1.5px 墨边，后区墨底反白——**靠填充区分前后区，不靠色相**。命中 = 朱边 + 朱字 + 右上角 22×22 朱章。
+- "撕口"（`.perf`）全页最多 3 处，多了就是装饰噪音。
+- **列表 + 侧栏的页面（预测、验证）用"两列顶 + 全宽底"**：左列放参数与算法，右列是 sticky 运行单（`top: 56 + 16`），结果区脱离两列网格占满全宽，小票用 `repeat(auto-fill, minmax(340px, 1fr))`（1440 三列 / 1024·768 两列 / ≤760 单列）。
+- **sticky 列必须 `align-self: stretch`**：父网格是 `align-items: start`，不撑开列高时 sticky 没有移动空间，滚到一半就跟着页面走了（这是实际踩过的坑）。
+- 页面级断点可以比全局 1180 更早收：预测页在 1280 就改为整行堆叠（左列、运行单、结果依次满宽），因为 1181–1280 区间把 4/12 给侧栏会让运行单只剩 300px。
+
+---
+
+## 5. 动效
+
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| `--dur-1` | 80ms | 按压、勾选、焦点 |
+| `--dur-2` | 160ms | 展开、切换、悬浮 |
+| `--dur-3` | 240ms | 面板进出、抽屉 |
+
+缓动：`--ease cubic-bezier(.2,0,0,1)`；进场 `.05,.7,.1,1`；离场 `.3,0,1,1`。
+
+**白名单**（只有这五个）：`fade-in`、`row-in`（结果逐行落下，≤6 行）、`pop-in`、`stamp-in`（朱章盖下，240ms 一次）、`spin`（加载）。
+
+**黑名单**：float 漂浮、呼吸发光、全页淡入上移、卡片 stagger、hover 抬升、状态点 pulse、数字滚动跑马、骨架屏闪烁、视差、3D 倾斜。
+
+`[data-motion='off']` 与 `prefers-reduced-motion: reduce` 下所有动画降为 1ms（已实现，别绕开）。
+
+---
+
+## 6. 信息架构
+
+```
+工作台 /            今天该做什么：最新一期、数据台账、最近运行、上次验证
+预测   /predict     选算法 → 看预算 → 出号 → 存证
+验证   /verify      算法回测（带随机基线） / 单期复盘
+数据   /data        记录 / 频率 / 冷热 / 遗漏 / 走势（Tab，URL 即状态）
+实验室 /lab         后端测试引擎的 SSE 批量对奖
+存证   /run/:id     只读运行记录，可导出 JSON
+设置   /settings    外观、预测默认、数据与验证、服务
+```
+
+旧路由全部 redirect：`/dashboard→/`、`/history→/data?tab=records`、`/analysis→/data?tab=topic`、`/compare→/verify`、`/testing→/lab`。
+
+URL 即状态：`/predict?m=markov,ensemble&p=500&c=5&bet=single&fc=6&bc=3`、`/data?tab=frequency`。刷新、分享、后退都成立。
+
+布局规则：**页面是"一张票"，不是"一叠卡"**。每页最多一个主面板 + 一个侧栏（`--stub`），侧栏在 1180 以下沉到底部。禁止一屏超过 3 个同权重面板。
+
+---
+
+## 7. 组件契约
+
+`frontend/src/components/ui/`（barrel 导出）：
+
+| 组件 | 关键 props | 用途 |
+| --- | --- | --- |
+| `AppButton` | `variant: default/primary/stamp/ghost/quiet/danger`、`size`、`block`、`loading`、`to` | 印章按钮。朱色只用于 `stamp`（开始预测） |
+| `SurfacePanel` | `title`、`meta`、`tone: paper/stub/inverse/flush`、`framed` | 唯一的面板容器。不要再写玻璃卡 |
+| `TicketBall` | `n`、`area: front/back`、`state: idle/hit/miss/dan/tuo`、`size` | 号码球 |
+| `MetricBlock` | `label`、`value`、`unit`、`hint`、`size`、`tone` | 指标。空值渲染 `—`，不许编 0 |
+| `StateBlock` | `kind: loading/empty/error/offline` | 空/错/离线状态。错误用朱框斜纹 |
+| `ChartFrame` | `option`、`height`、`loading`、`error`、`empty` | ECharts 容器：ResizeObserver + 主题重建 + 空态 |
+| `SourceTag` | `kind: live/cached/derived/manual/missing` | 数字的来源标签。防造假的第一道闸 |
+| `SegmentedControl` | `options`、`modelValue`、`ariaLabel` | 单选段。别用一排裸按钮 |
+| `ToggleSwitch` | `modelValue`、`label`、`hint` | 开关。**每个开关必须有消费者**，否则删掉 |
+| `DataSheet` | `columns`、`data`、`paginate`、`pageSize` | 表格。行高 28，等宽数字 |
+| `AppIcon` | `name`、`size` | 自绘图标（1.5px 方头），不引图标库 |
+
+Naive 组件按需 `import`，风格由 `styles/naive-theme.ts` 覆盖（圆角 2、字号 14、纸面底色）。不要再 `app.use(naive)`。
+
+---
+
+## 8. 写作口吻
+
+- 说事实，不说口号。`已连接 · 25ms`，不是 `系统运行正常 ✨`。
+- 给数字必须给口径：`2,946 期` 后面跟 `截至 2026-11-09`。
+- 失败要说清失败在哪：`无法连接后端（请确认 API 服务已在 6000 端口运行）`，不是 `请求失败`。
+- 不承诺中奖。置信度是"模型自评"，不是"中奖概率"，文案里必须写明。
+- 不用感叹号，不用 emoji，不用"智能""赋能""一键"这类填充词。
+
+---
+
+## 9. 验收清单（改任何页面前先过一遍）
+
+- [ ] 页面里没有 `#` 开头的色值、没有 8/12/16/24 圆角、没有 `box-shadow` 发光。
+- [ ] 所有数字有 `.num`，所有非实时数字有 `SourceTag`。
+- [ ] 空态、错误态、离线态都有真实文案，不是 `--` 或空白。
+- [ ] 1440×900 首屏能看到主操作；768 下无横向滚动（`scrollWidth === innerWidth`）。
+- [ ] Tab 焦点可见（`outline` 不被清零），`aria-label` 覆盖图标按钮与分区控件。
+- [ ] 主题切换后图表重绘、对比度不塌。
+- [ ] 动效只用了白名单里的五个，`prefers-reduced-motion` 生效。

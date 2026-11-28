@@ -1098,11 +1098,65 @@ class DLTPredictorSystem:
         
         elif args.method == 'markov_compound':
             predictions = self._handle_markov_compound(args)
-        
+
+        elif args.method == 'adaptive_markov_old':
+            predictions = self._handle_adaptive_markov_old(args)
+
         elif args.method in ['markov_2nd', 'markov_3rd', 'adaptive_markov']:
             predictions = self._handle_enhanced_markov(args)
-        
+
+        elif args.method == 'markov_stationary':
+            predictions = self._handle_markov_stationary(args)
+
         return predictions
+
+    def _handle_markov_stationary(self, args) -> list:
+        """处理稳态分布预测（随机系统稳态判定公式）"""
+        try:
+            results = self.predictors['advanced'].markov_stationary_predict(
+                count=args.count, periods=args.periods
+            )
+            self._display_stationary_diagnostics()
+            return results
+        except Exception as e:
+            logger_manager.error(f"稳态分布预测失败: {e}")
+            print(f"{OutputStatus.ERROR} 稳态分布预测失败: {e}")
+            return []
+
+    def _display_stationary_diagnostics(self) -> None:
+        """输出稳态求解的判稳诊断信息"""
+        predictor = self.predictors.get('advanced')
+        diagnostics = getattr(predictor, 'last_stationary_diagnostics', None)
+        if not diagnostics:
+            return
+
+        front = diagnostics.get('front', {})
+        back = diagnostics.get('back', {})
+        if not front or not back:
+            return
+
+        print(f"{OutputStatus.INFO} 稳态判定诊断:")
+        for label, res in (('前区', front), ('后区', back)):
+            converged = res.get('converged', False)
+            status = "收敛" if converged else "未收敛(近似解)"
+            print(
+                f"  {label}: 幂迭代{res.get('iterations', 0)}次 {status}, "
+                f"|λ2|={res.get('second_eigenvalue_modulus', 0):.4f}, "
+                f"谱隙={res.get('spectral_gap', 0):.4f}, "
+                f"松弛时间~{res.get('relaxation_time', 0):.0f}步"
+            )
+            tv = res.get('tv_distance_current_vs_stationary')
+            if tv is not None:
+                print(f"  {label}: 当前期分布与稳态总变差距离={tv:.4f}")
+        top_front = front.get('ranked_numbers', [])[:5]
+        if top_front:
+            ranking = " ".join(f"{num:02d}({prob:.3f})" for num, prob in top_front)
+            print(f"  前区稳态前五: {ranking}")
+        top_back = back.get('ranked_numbers', [])[:2]
+        if top_back:
+            ranking = " ".join(f"{num:02d}({prob:.3f})" for num, prob in top_back)
+            print(f"  后区稳态前二: {ranking}")
+
 
     def _handle_consensus_halving(self, args) -> list:
         """
@@ -1755,6 +1809,22 @@ class DLTPredictorSystem:
         )
         if result:
             return [result]
+        return []
+
+    def _handle_adaptive_markov_old(self, args) -> list:
+        """调用与当前马尔可夫实现完全隔离的 2025 年 7 月旧版方法。"""
+        try:
+            from improvements.adaptive_markov_old import adaptive_markov_old
+
+            print(f"{OutputStatus.INFO} 旧版自适应马尔可夫链预测...")
+            return adaptive_markov_old(
+                count=args.count,
+                periods=args.periods,
+            )
+        except ImportError as exc:
+            print(f"{OutputStatus.ERROR} 旧版自适应马尔可夫模块未找到: {exc}")
+        except Exception as exc:
+            print(f"{OutputStatus.ERROR} 旧版自适应马尔可夫预测失败: {exc}")
         return []
 
     def _handle_enhanced_markov(self, args) -> list:
@@ -3215,7 +3285,9 @@ def main():
                                        'mixed_strategy', 'highly_integrated', 'advanced_integration',
                                        'nine_models', 'nine_models_compound', 'markov_compound',
                                        'lstm', 'transformer', 'gan', 'stacking', 'adaptive_ensemble', 'ultimate_ensemble',
-                                       'markov_2nd', 'markov_3rd', 'adaptive_markov', 'enhanced', 'clustering',
+                                       'markov_2nd', 'markov_3rd', 'adaptive_markov', 'adaptive_markov_old',
+                                       'markov_stationary',
+                                       'enhanced', 'clustering',
                                        'consensus_halving'],
                                default='ensemble', help='预测方法')
     predict_parser.add_argument('--ensemble-method', choices=['stacking', 'weighted', 'adaptive'],

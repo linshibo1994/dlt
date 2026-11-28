@@ -1436,6 +1436,7 @@ class AdvancedPredictor:
         self.data_file = data_file
         self.df = data_manager.get_data()
         self.traditional_predictor = TraditionalPredictor(data_file)
+        self.last_stationary_diagnostics: Dict[str, Any] = {}
 
         if self.df is None:
             logger_manager.error("数据未加载")
@@ -1447,6 +1448,86 @@ class AdvancedPredictor:
     def _get_traditional_predictor(self):
         """获取传统预测器实例"""
         return self.traditional_predictor
+
+    def markov_stationary_predict(self, count=1, periods=500) -> List[Tuple[List[int], List[int]]]:
+        """稳态分布预测 - 基于马尔可夫链平稳分布（随机系统稳态判定公式）
+
+        对转移矩阵做幂迭代求 pi = pi @ P，按稳态占比排序选号。
+        稳态刻画的是转移结构的长期性质，不构成对下一期开奖的预测。
+        """
+        try:
+            logger_manager.info(f"开始稳态分布预测: 注数={count}, 分析期数={periods}")
+
+            from backend.app.predictors.markov.stationary import stationary_analysis
+
+            markov_result = advanced_analyzer.markov_analysis(periods)
+            front_transitions = markov_result.get('front_transition_probs', {})
+            back_transitions = markov_result.get('back_transition_probs', {})
+
+            if not front_transitions or not back_transitions:
+                logger_manager.warning("马尔可夫转移概率为空，使用频率分析回退")
+                return self._markov_fallback_predict(count, periods)
+
+            markov_cfg = _get_markov_config()
+            # 稳态求解依赖平滑防吸收态退化（与 markov_predict 的 0.0 默认有意不同），
+            # 且配置文件 prediction.yaml 已显式给出 smoothing_alpha，此处仅为兜底。
+            smoothing_alpha = float(markov_cfg.get('smoothing_alpha', 0.05))
+            smoothing_alpha = max(0.0, smoothing_alpha)
+
+            front_current, back_current = self._get_current_markov_states(1, 35), \
+                self._get_current_markov_states(1, 12)
+
+            front_result = stationary_analysis(
+                front_transitions, 1, 35,
+                current_states=front_current, smoothing_alpha=smoothing_alpha
+            )
+            back_result = stationary_analysis(
+                back_transitions, 1, 12,
+                current_states=back_current, smoothing_alpha=smoothing_alpha
+            )
+
+            if not front_result or not back_result:
+                logger_manager.warning("稳态分布求解失败，使用频率分析回退")
+                return self._markov_fallback_predict(count, periods)
+
+            self.last_stationary_diagnostics = {
+                'front': front_result, 'back': back_result,
+                'analysis_periods': periods,
+                'timestamp': datetime.now().isoformat()
+            }
+
+            front_ranked = front_result['ranked_numbers']
+            back_ranked = back_result['ranked_numbers']
+            logger_manager.info(
+                f"稳态求解: 前区收敛={front_result['converged']}"
+                f"(|λ2|={front_result['second_eigenvalue_modulus']:.4f},"
+                f" {front_result['iterations']}次迭代), "
+                f"后区收敛={back_result['converged']}"
+                f"(|λ2|={back_result['second_eigenvalue_modulus']:.4f},"
+                f" {back_result['iterations']}次迭代)"
+            )
+
+            predictions = []
+            import random
+            for i in range(count):
+                front_numbers = [num for num, _ in front_ranked[:5]]
+                back_numbers = [num for num, _ in back_ranked[:2]]
+
+                if i > 0:
+                    # 多注时在头部候选中轮换取号，保持多样性
+                    front_pool = [num for num, _ in front_ranked[:max(10, 5 + i * 2)]]
+                    back_pool = [num for num, _ in back_ranked[:max(6, 2 + i)]]
+                    front_numbers = sorted(random.sample(front_pool, 5))
+                    back_numbers = sorted(random.sample(back_pool, 2))
+
+                predictions.append((sorted(front_numbers), sorted(back_numbers)))
+
+            logger_manager.info(f"稳态分布预测完成，生成{len(predictions)}注预测")
+            return predictions
+
+        except Exception as e:
+            logger_manager.error(f"稳态分布预测失败: {e}")
+            return self._markov_fallback_predict(count, periods)
 
     def markov_predict(self, count=1, periods=500) -> List[Tuple[List[int], List[int]]]:
         """增强马尔可夫链预测 - 真正的状态序列生成"""

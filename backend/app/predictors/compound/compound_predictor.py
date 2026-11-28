@@ -19,7 +19,7 @@ from . import logger_manager
 @dataclass
 class CompoundConfig:
     """复式预测配置"""
-    front_count: int = 8  # 前区号码数量 (6-15)
+    front_count: int = 8  # 前区号码数量 (5-15；5 表示前区 5 + 后区复式)
     back_count: int = 4   # 后区号码数量 (3-12)
     periods: int = 500    # 分析期数
     max_cost: int = 10000 # 最大投注成本 (元)
@@ -27,8 +27,8 @@ class CompoundConfig:
     
     def __post_init__(self):
         """验证配置参数"""
-        if not (6 <= self.front_count <= 15):
-            raise ValueError("前区号码数量必须在6-15之间")
+        if not (5 <= self.front_count <= 15):
+            raise ValueError("前区号码数量必须在5-15之间")
         if not (3 <= self.back_count <= 12):
             raise ValueError("后区号码数量必须在3-12之间")
         if not (50 <= self.periods <= 2748):
@@ -141,8 +141,8 @@ class CompoundPredictorMixin(ABC):
             是否有效
         """
         # 检查号码数量范围
-        if not (6 <= front_count <= 15):
-            logger_manager.error(f"前区号码数量 {front_count} 超出范围 [6, 15]")
+        if not (5 <= front_count <= 15):
+            logger_manager.error(f"前区号码数量 {front_count} 超出范围 [5, 15]")
             return False
         
         if not (3 <= back_count <= 12):

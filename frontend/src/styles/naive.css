@@ -1,0 +1,151 @@
+/* Naive UI 的"去模板化"覆盖：只保留它擅长的复杂控件（表格/下拉/日期/弹层），
+   但外观必须服从票根体系：2px 圆角、纸面、细线、无玻璃、无大阴影、无渐变。 */
+
+.n-config-provider {
+  height: 100%;
+}
+
+/* ---- 下拉 / 选择 ---- */
+.n-base-selection,
+.n-input,
+.n-input-number,
+.n-date-picker {
+  --n-border-radius: 2px !important;
+  --n-height: 32px !important;
+}
+
+.n-base-selection .n-base-selection-label,
+.n-base-selection .n-base-selection-input {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.n-base-select-menu,
+.n-dropdown-menu,
+.n-popover,
+.n-date-panel {
+  border-radius: 2px !important;
+  box-shadow: var(--shadow-2) !important;
+  border: 1px solid var(--rule) !important;
+}
+
+.n-base-select-option.n-base-select-option--pending::before,
+.n-base-select-option.n-base-select-option--selected::before {
+  border-radius: 0 !important;
+}
+
+.n-base-select-option__content {
+  font-size: var(--fs-13);
+}
+
+/* ---- 表格 ---- */
+.n-data-table {
+  --n-border-radius: 2px !important;
+  --n-th-font-weight: 500 !important;
+  --n-th-text-color: var(--text-3) !important;
+  --n-td-text-color: var(--text-1) !important;
+  --n-th-padding: 8px 12px !important;
+  --n-td-padding: 8px 12px !important;
+  --n-merged-th-color: var(--paper) !important;
+  --n-merged-td-color: var(--paper) !important;
+  --n-merged-th-color-hover: var(--paper) !important;
+  --n-merged-td-color-hover: var(--paper-2) !important;
+  --n-merged-border-color: var(--rule-hair) !important;
+}
+.n-data-table .n-data-table-th {
+  font-size: var(--fs-11);
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--rule-strong) !important;
+}
+.n-data-table .n-data-table-td {
+  font-size: var(--fs-13);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.n-data-table .n-data-table-td:first-child,
+.n-data-table .n-data-table-th:first-child {
+  padding-left: var(--s-4);
+}
+.n-data-table .n-data-table-td:last-child,
+.n-data-table .n-data-table-th:last-child {
+  padding-right: var(--s-4);
+}
+.n-data-table .n-data-table__pagination {
+  padding: var(--s-2) var(--s-3);
+  border-top: 1px solid var(--rule-hair);
+}
+.n-data-table .n-data-table-empty {
+  padding: var(--s-6) 0;
+  color: var(--text-3);
+}
+
+/* ---- Tabs ---- */
+.n-tabs {
+  --n-tab-border-radius: 0 !important;
+  --n-tab-font-size: var(--fs-13) !important;
+  --n-tab-text-color: var(--text-3) !important;
+  --n-tab-text-color-active: var(--text-1) !important;
+  --n-tab-text-color-hover: var(--text-1) !important;
+  --n-bar-color: var(--rule-strong) !important;
+  --n-tab-gap: var(--s-5) !important;
+  --n-pane-padding-top: var(--s-4) !important;
+}
+.n-tabs .n-tabs-tab {
+  font-weight: 500;
+  padding-left: 0;
+  padding-right: 0;
+}
+.n-tabs .n-tabs-bar {
+  height: 2px !important;
+}
+
+/* ---- 弹层 ---- */
+.n-modal,
+.n-drawer {
+  border-radius: 2px !important;
+}
+.n-modal-mask,
+.n-drawer-mask {
+  background: rgba(25, 26, 22, 0.42) !important;
+  backdrop-filter: none !important;
+}
+[data-theme='dark'] .n-modal-mask,
+[data-theme='dark'] .n-drawer-mask {
+  background: rgba(0, 0, 0, 0.6) !important;
+}
+
+/* ---- 消息 ---- */
+.n-message {
+  border-radius: 2px !important;
+  box-shadow: var(--shadow-2) !important;
+  border: 1px solid var(--rule) !important;
+  font-size: var(--fs-13) !important;
+}
+.n-message .n-message__content {
+  font-size: var(--fs-13) !important;
+}
+
+/* ---- 提示 ---- */
+.n-tooltip.n-popover {
+  border-radius: 2px !important;
+  font-size: var(--fs-12) !important;
+  max-width: 280px;
+}
+
+/* ---- 滑块 ---- */
+.n-slider .n-slider-rail__fill {
+  background-color: var(--ink-blue) !important;
+}
+.n-slider .n-slider-handle {
+  border-radius: 1px !important;
+  box-shadow: none !important;
+  border: 1px solid var(--ink-blue) !important;
+}
+
+/* ---- 复选 ---- */
+.n-checkbox .n-checkbox-box {
+  border-radius: 2px !important;
+}
+
+/* ---- 加载条（只在确实有进度时用） ---- */
+.n-progress .n-progress-graph-line-fill {
+  background-color: var(--ink-blue) !important;
+}

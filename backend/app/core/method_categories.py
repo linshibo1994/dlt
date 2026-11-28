@@ -28,10 +28,11 @@ TRADITIONAL_METHODS = [
 
 # 马尔可夫链方法
 MARKOV_METHODS = [
-    'markov',           # 一阶马尔可夫
-    'markov_2nd',       # 二阶马尔可夫
-    'markov_3rd',       # 三阶马尔可夫
-    'adaptive_markov',  # 自适应马尔可夫
+    'markov',            # 一阶马尔可夫
+    'markov_2nd',        # 二阶马尔可夫
+    'markov_3rd',        # 三阶马尔可夫
+    'adaptive_markov',   # 自适应马尔可夫
+    'markov_stationary', # 稳态分布（随机系统稳态判定公式）
 ]
 
 # 高级算法

@@ -11,10 +11,12 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 ### Running the Application
 
 ```bash
-# GUI (primary interface) - opens at http://localhost:8501
-python frontend/run.py
-# or
-python main.py --gui
+# Web UI (primary interface) — 两个进程，必须都起
+python -m backend.api.server          # FastAPI，http://127.0.0.1:6000
+cd frontend && npm run dev            # Vite，http://127.0.0.1:3000（/api 代理到 6000）
+
+# 前端构建（含类型检查）
+cd frontend && npm run build          # vue-tsc -b && vite build
 
 # Command Line Interface
 python main.py predict -m <method> -p <periods> -c <count>
@@ -61,9 +63,11 @@ backend/
 │   ├── learning/                 # Adaptive learning modules
 │   └── improvements/             # Enhanced Markov, ensemble methods
 ├── api/                          # REST API (if needed)
-frontend/
-├── streamlit/                    # Streamlit GUI components
-└── run.py                        # GUI launcher
+frontend/                         # Vue 3 + Vite 前端（唯一 GUI）
+├── src/views/                   # 工作台/预测/验证/数据/实验室/存证/设置
+├── src/components/{ui,layout}/  # 票根组件库与外壳
+├── src/{stores,api,lib,config}/ # 状态、接口、图表与格式化、导航
+└── src/styles/                  # tokens.css 是唯一色值来源
 config/
 ├── prediction.yaml              # Algorithm settings
 ├── training.yaml                # ML training parameters
@@ -76,6 +80,11 @@ tests/
 ├── integration/                 # Integration tests
 └── predictor/                   # Predictor-specific tests
 ```
+
+### Frontend conventions
+
+前端设计规范见 `docs/FRONTEND_DESIGN.md`（票根 v2）：颜色只能来自 `frontend/src/styles/tokens.css`，
+圆角只有 0/2/4/999，数字一律 `.num`，禁止渐变/发光/玻璃卡，每个数字必须能指向来源。
 
 ### Key Classes
 
@@ -131,7 +140,7 @@ System has graceful degradation - GPU failures fall back to CPU, deep learning f
 
 - Python 3.8+ (3.10+ recommended)
 - TensorFlow 2.8+ (optional, for deep learning)
-- Streamlit (GUI)
+- Vue 3 + Vite + Naive UI（GUI，见 frontend/package.json）
 - pandas, numpy, scikit-learn (data processing)
 
 See `requirements.txt` for full list.

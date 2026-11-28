@@ -1,5 +1,9 @@
-import request from './index'
-import type { ApiResponse } from '@/types'
+import { post } from './index'
+
+interface CallOptions {
+  signal?: AbortSignal
+  timeout?: number
+}
 
 export interface AnalysisParams {
   periods: number
@@ -17,9 +21,16 @@ export interface HotColdResult {
   back_cold: number[]
 }
 
+export interface TrendPoint {
+  issue: string
+  date?: string
+  front: number[]
+  back: number[]
+}
+
 export interface TrendResult {
-  front_trend: any[]
-  back_trend: any[]
+  front_trend: TrendPoint[]
+  back_trend: TrendPoint[]
 }
 
 export interface MissingResult {
@@ -27,22 +38,38 @@ export interface MissingResult {
   back_missing: Record<string, number>
 }
 
-// Frequency Analysis
-export const getFrequencyAnalysis = (data: AnalysisParams) => {
-  return request.post<any, ApiResponse<FrequencyResult>>('/analysis/frequency', data)
-}
+export const getFrequencyAnalysis = (
+  data: AnalysisParams,
+  opts: CallOptions = {}
+) =>
+  post<FrequencyResult>('/analysis/frequency', data, {
+    signal: opts.signal,
+    timeout: opts.timeout ?? 60_000
+  })
 
-// Hot-Cold Analysis
-export const getHotColdAnalysis = (data: AnalysisParams) => {
-  return request.post<any, ApiResponse<HotColdResult>>('/analysis/hot-cold', data)
-}
+export const getHotColdAnalysis = (
+  data: AnalysisParams,
+  opts: CallOptions = {}
+) =>
+  post<HotColdResult>('/analysis/hot-cold', data, {
+    signal: opts.signal,
+    timeout: opts.timeout ?? 60_000
+  })
 
-// Trend Analysis
-export const getTrendAnalysis = (data: AnalysisParams) => {
-  return request.post<any, ApiResponse<TrendResult>>('/analysis/trend', data)
-}
+export const getTrendAnalysis = (
+  data: AnalysisParams,
+  opts: CallOptions = {}
+) =>
+  post<TrendResult>('/analysis/trend', data, {
+    signal: opts.signal,
+    timeout: opts.timeout ?? 60_000
+  })
 
-// Missing Analysis
-export const getMissingAnalysis = (data: AnalysisParams) => {
-  return request.post<any, ApiResponse<MissingResult>>('/analysis/missing', data)
-}
+export const getMissingAnalysis = (
+  data: AnalysisParams,
+  opts: CallOptions = {}
+) =>
+  post<MissingResult>('/analysis/missing', data, {
+    signal: opts.signal,
+    timeout: opts.timeout ?? 60_000
+  })

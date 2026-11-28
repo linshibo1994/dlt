@@ -1,419 +1,476 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useDialog, useMessage } from 'naive-ui'
+import {
+  AppButton,
+  MetricBlock,
+  SegmentedControl,
+  SourceTag,
+  SurfacePanel,
+  ToggleSwitch
+} from '@/components/ui'
+import { useSettingsStore } from '@/stores/settings'
+import { useUiStore } from '@/stores/ui'
+import { useSystemStore } from '@/stores/system'
+import { usePredictStore } from '@/stores/predict'
+import { clearServerCache } from '@/api/system'
+import { clearEvalSnapshot } from '@/lib/evalCache'
+import { formatDuration, formatInt, relativeTime } from '@/lib/format'
+import type { Density, ThemeMode } from '@/stores/ui'
+import type { SegOption } from '@/components/ui/types'
+
+const dialog = useDialog()
+const message = useMessage()
+const settings = useSettingsStore()
+const ui = useUiStore()
+const system = useSystemStore()
+const predict = usePredictStore()
+
+const themeOptions: SegOption[] = [
+  { label: '纸面', value: 'light' },
+  { label: '墨底', value: 'dark' },
+  { label: '跟随系统', value: 'auto' }
+]
+
+const densityOptions: SegOption[] = [
+  { label: '舒展', value: 'comfortable' },
+  { label: '紧凑', value: 'compact' }
+]
+
+const clearing = ref(false)
+const loadingInfo = ref(false)
+
+const infoRows = computed(() => {
+  const info = system.info
+  if (!info) return []
+  return [
+    { label: '接口版本', value: info.api_version ?? '—' },
+    { label: '算法数量', value: info.algorithm_count != null ? formatInt(info.algorithm_count) : '—' },
+    { label: '历史期数', value: info.total_periods != null ? formatInt(info.total_periods) : '—' },
+    {
+      label: '数据区间',
+      value: info.date_range ? `${info.date_range.start} → ${info.date_range.end}` : '—'
+    },
+    {
+      label: '运行存证',
+      value: info.run_records != null ? `${formatInt(info.run_records)} 份` : '—'
+    },
+    {
+      label: '服务运行',
+      value: info.uptime_seconds != null ? formatDuration(info.uptime_seconds * 1000) : '—'
+    },
+    { label: '缓存目录', value: info.cache_dir ?? '—' },
+    { label: '模型目录', value: info.models_dir ?? '—' }
+  ]
+})
+
+const components = computed(() => Object.entries(system.components ?? {}))
+
+function setTheme(value: string) {
+  const allowed: ThemeMode[] = ['light', 'dark', 'auto']
+  if (allowed.includes(value as ThemeMode)) ui.setTheme(value as ThemeMode)
+}
+
+function setDensity(value: string) {
+  const next: Density = value === 'compact' ? 'compact' : 'comfortable'
+  ui.setDensity(next)
+}
+
+function setDefaultPeriods(value: number) {
+  settings.update({ defaultPeriods: Math.min(2748, Math.max(100, Math.round(value) || 500)) })
+}
+
+function setDefaultCount(value: number) {
+  settings.update({ defaultCount: Math.min(10, Math.max(1, Math.round(value) || 5)) })
+}
+
+function toggleDefaultMethod(method: string) {
+  const current = settings.state.defaultMethods
+  const next = current.includes(method)
+    ? current.filter(item => item !== method)
+    : [...current, method]
+  settings.update({ defaultMethods: next })
+  predict.setSelection(next)
+}
+
+async function probe() {
+  await system.probe()
+  message.info(system.online ? `已连接 · ${system.latencyMs}ms` : '未连接')
+}
+
+async function loadInfo() {
+  loadingInfo.value = true
+  await system.loadInfo()
+  loadingInfo.value = false
+  if (!system.info) message.warning('系统信息读取失败')
+}
+
+function clearCache() {
+  dialog.warning({
+    title: '清理服务端缓存',
+    content: '只会删除缓存文件，不改动 data/ 下的原始开奖数据与日志。',
+    positiveText: '清理',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      clearing.value = true
+      try {
+        const result = await clearServerCache()
+        message.success(`已清理 ${result.cleared} 项，释放约 ${result.freed_mb} MB`)
+      } catch (error) {
+        message.error((error as { message?: string }).message ?? '清理失败')
+      } finally {
+        clearing.value = false
+      }
+    }
+  })
+}
+
+function resetSettings() {
+  dialog.warning({
+    title: '恢复默认设置',
+    content: '界面偏好与预测默认值会回到初始状态，历史存证不受影响。',
+    positiveText: '恢复',
+    negativeText: '取消',
+    onPositiveClick: () => {
+      settings.reset()
+      message.success('已恢复默认设置')
+    }
+  })
+}
+
+function dropSnapshot() {
+  clearEvalSnapshot()
+  message.success('已清除本地回测快照')
+}
+
+onMounted(async () => {
+  await predict.loadAlgorithms()
+  if (!system.info) void loadInfo()
+})
+</script>
+
 <template>
-  <div class="settings-page">
-    <!-- 基础设置 -->
-    <GlassCard title="基础设置">
-      <div class="settings-section">
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">API 地址</span>
-            <span class="setting-desc">后端 API 服务地址</span>
-          </div>
-          <n-input
-            v-model:value="settings.apiBaseUrl"
-            placeholder="http://localhost:6000"
-            style="width: 300px"
-          />
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">默认分析期数</span>
-            <span class="setting-desc">预测时默认使用的历史期数</span>
-          </div>
-          <n-input-number
-            v-model:value="settings.defaultPeriods"
-            :min="50"
-            :max="500"
-            style="width: 150px"
-          />
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">默认生成组数</span>
-            <span class="setting-desc">每次预测默认生成的号码组数</span>
-          </div>
-          <n-input-number
-            v-model:value="settings.defaultCount"
-            :min="1"
-            :max="100"
-            style="width: 150px"
-          />
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">自动保存结果</span>
-            <span class="setting-desc">预测完成后自动保存结果到本地</span>
-          </div>
-          <n-switch v-model:value="settings.autoSave" />
-        </div>
+  <div class="page">
+    <header class="page-head">
+      <div>
+        <h2 class="page-title">设置</h2>
+        <p class="page-sub">
+          这里每个开关都真的接在某个行为上；调完立即生效，也会记住。
+        </p>
       </div>
-    </GlassCard>
-
-    <!-- 界面设置 -->
-    <GlassCard title="界面设置">
-      <div class="settings-section">
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">动画效果</span>
-            <span class="setting-desc">启用界面动画和过渡效果</span>
-          </div>
-          <n-switch v-model:value="settings.enableAnimations" />
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">号码球发光效果</span>
-            <span class="setting-desc">预测结果号码球的发光动画</span>
-          </div>
-          <n-switch v-model:value="settings.ballGlow" />
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">音效提示</span>
-            <span class="setting-desc">预测完成时播放提示音</span>
-          </div>
-          <n-switch v-model:value="settings.soundEnabled" />
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">紧凑模式</span>
-            <span class="setting-desc">减少界面间距，显示更多内容</span>
-          </div>
-          <n-switch v-model:value="settings.compactMode" />
-        </div>
+      <div class="page-actions">
+        <AppButton size="sm" variant="quiet" @click="resetSettings">恢复默认</AppButton>
       </div>
-    </GlassCard>
+    </header>
 
-    <!-- 算法设置 -->
-    <GlassCard title="算法设置">
-      <div class="settings-section">
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">默认算法</span>
-            <span class="setting-desc">预测时默认选中的算法</span>
+    <div class="grid">
+      <SurfacePanel class="col-6" title="外观" meta="主题切换也支持顶栏按钮与 ⌘K">
+        <div class="setting">
+          <div class="setting__head">
+            <span class="setting__label">主题</span>
+            <span class="caption">当前：{{ ui.resolved === 'dark' ? '墨底' : '纸面' }}</span>
           </div>
-          <n-select
-            v-model:value="settings.defaultAlgorithms"
-            :options="algorithmOptions"
-            multiple
-            placeholder="选择默认算法"
-            max-tag-count="responsive"
-            style="width: 300px"
+          <SegmentedControl
+            :options="themeOptions"
+            :model-value="ui.themeMode"
+            aria-label="主题"
+            size="sm"
+            @update:model-value="setTheme"
           />
         </div>
 
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">GPU 加速</span>
-            <span class="setting-desc">使用 GPU 加速深度学习计算（需要 CUDA 支持）</span>
+        <div class="setting">
+          <div class="setting__head">
+            <span class="setting__label">密度</span>
+            <span class="caption">紧凑会缩小行高与间距</span>
           </div>
-          <n-switch v-model:value="settings.gpuAcceleration" />
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">并行计算</span>
-            <span class="setting-desc">多算法并行计算以提高速度</span>
-          </div>
-          <n-switch v-model:value="settings.parallelCompute" />
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">置信度阈值</span>
-            <span class="setting-desc">低于此阈值的结果将被标记</span>
-          </div>
-          <n-slider
-            v-model:value="settings.confidenceThreshold"
-            :min="30"
-            :max="90"
-            :step="5"
-            :marks="{ 30: '30%', 60: '60%', 90: '90%' }"
-            style="width: 300px"
-          />
-        </div>
-      </div>
-    </GlassCard>
-
-    <!-- 数据设置 -->
-    <GlassCard title="数据设置">
-      <div class="settings-section">
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">数据自动更新</span>
-            <span class="setting-desc">启动时自动获取最新开奖数据</span>
-          </div>
-          <n-switch v-model:value="settings.autoUpdate" />
-        </div>
-
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">更新频率</span>
-            <span class="setting-desc">自动更新数据的间隔时间</span>
-          </div>
-          <n-select
-            v-model:value="settings.updateInterval"
-            :options="updateIntervalOptions"
-            style="width: 150px"
+          <SegmentedControl
+            :options="densityOptions"
+            :model-value="ui.density"
+            aria-label="界面密度"
+            size="sm"
+            @update:model-value="setDensity"
           />
         </div>
 
-        <div class="setting-item">
-          <div class="setting-info">
-            <span class="setting-label">缓存策略</span>
-            <span class="setting-desc">预测结果的缓存保留时间</span>
-          </div>
-          <n-select
-            v-model:value="settings.cacheStrategy"
-            :options="cacheStrategyOptions"
-            style="width: 150px"
+        <div class="setting setting--inline">
+          <ToggleSwitch
+            :model-value="ui.motion"
+            label="界面动效"
+            hint="关闭后只保留 1ms 状态变化"
+            @update:model-value="ui.setMotion"
           />
         </div>
-      </div>
-    </GlassCard>
+      </SurfacePanel>
 
-    <!-- 系统信息 -->
-    <GlassCard title="系统信息">
-      <div class="system-info">
-        <div class="info-grid">
-          <div class="info-item">
-            <span class="info-label">前端版本</span>
-            <span class="info-value">v2.0.0</span>
+      <SurfacePanel class="col-6" title="预测默认值" meta="新建一次预测时使用">
+        <div class="setting setting--grid">
+          <label class="field">
+            <span class="field__label">默认期数</span>
+            <input
+              class="input input--sm num"
+              type="number"
+              min="100"
+              max="2748"
+              :value="settings.state.defaultPeriods"
+              @change="
+                setDefaultPeriods(Number(($event.target as HTMLInputElement).value))
+              "
+            />
+            <span class="field__hint">100–2748</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">默认注数</span>
+            <input
+              class="input input--sm num"
+              type="number"
+              min="1"
+              max="10"
+              :value="settings.state.defaultCount"
+              @change="setDefaultCount(Number(($event.target as HTMLInputElement).value))"
+            />
+            <span class="field__hint">1–10</span>
+          </label>
+        </div>
+
+        <div class="setting">
+          <div class="setting__head">
+            <span class="setting__label">默认算法</span>
+            <span class="caption">{{ settings.state.defaultMethods.length }} 个已选</span>
           </div>
-          <div class="info-item">
-            <span class="info-label">后端版本</span>
-            <span class="info-value">{{ systemInfo.backendVersion }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">数据期数</span>
-            <span class="info-value">{{ systemInfo.totalPeriods }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">算法数量</span>
-            <span class="info-value">{{ systemInfo.algorithmCount }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">最后更新</span>
-            <span class="info-value">{{ systemInfo.lastUpdate }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">运行状态</span>
-            <span class="info-value status-ok">正常</span>
+          <div class="chips">
+            <button
+              v-for="item in predict.algorithms"
+              :key="item.id"
+              type="button"
+              class="chip"
+              :class="{ 'chip--on': settings.state.defaultMethods.includes(item.id) }"
+              @click="toggleDefaultMethod(item.id)"
+            >
+              {{ item.name }}
+            </button>
           </div>
         </div>
-      </div>
-    </GlassCard>
 
-    <!-- 操作按钮 -->
-    <div class="settings-actions">
-      <n-button type="primary" size="large" @click="saveSettings">
-        <template #icon><SaveOutline /></template>
-        保存设置
-      </n-button>
-      <n-button size="large" @click="resetSettings">
-        <template #icon><RefreshOutline /></template>
-        恢复默认
-      </n-button>
-      <n-button size="large" @click="clearCache">
-        <template #icon><TrashOutline /></template>
-        清除缓存
-      </n-button>
+        <div class="setting setting--inline">
+          <ToggleSwitch
+            :model-value="settings.state.showConfidence"
+            label="显示模型自评置信度"
+            hint="展示的是后端 0–1 原值，不是中奖概率"
+            @update:model-value="value => settings.update({ showConfidence: value })"
+          />
+        </div>
+      </SurfacePanel>
+    </div>
+
+    <div class="grid">
+      <SurfacePanel class="col-6" title="数据与验证" meta="影响启动时的行为">
+        <div class="setting setting--inline">
+          <ToggleSwitch
+            :model-value="settings.state.autoProbe"
+            label="自动探测后端状态"
+            hint="每 15 秒一次真实健康检查"
+            @update:model-value="value => settings.update({ autoProbe: value })"
+          />
+        </div>
+
+        <div class="setting setting--inline">
+          <ToggleSwitch
+            :model-value="settings.state.autoUpdate"
+            label="打开工作台时检查数据更新"
+            hint="数据不是今天的时候会尝试抓取一次"
+            @update:model-value="value => settings.update({ autoUpdate: value })"
+          />
+        </div>
+
+        <div class="setting setting--grid">
+          <label class="field">
+            <span class="field__label">回测窗口</span>
+            <input
+              class="input input--sm num"
+              type="number"
+              min="20"
+              max="120"
+              :value="settings.state.verifyIssues"
+              @change="
+                settings.update({
+                  verifyIssues: Math.min(
+                    120,
+                    Math.max(20, Number(($event.target as HTMLInputElement).value) || 60)
+                  )
+                })
+              "
+            />
+            <span class="field__hint">20–120 期</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">默认种子</span>
+            <input
+              class="input input--sm num"
+              type="text"
+              inputmode="numeric"
+              :value="settings.state.verifySeed"
+              placeholder="留空 = 随机"
+              @change="settings.update({ verifySeed: ($event.target as HTMLInputElement).value })"
+            />
+            <span class="field__hint">固定后回测可复现</span>
+          </label>
+        </div>
+
+        <template #footer>
+          <AppButton size="sm" variant="quiet" @click="dropSnapshot">清除本地回测快照</AppButton>
+        </template>
+      </SurfacePanel>
+
+      <SurfacePanel class="col-6" title="服务" meta="状态全部来自真实请求">
+        <template #actions>
+          <SourceTag :kind="system.online === false ? 'missing' : 'live'" />
+        </template>
+
+        <div class="service">
+          <MetricBlock
+            label="连接"
+            :value="system.statusText"
+            :hint="system.checkedAt ? `检查于 ${relativeTime(system.checkedAt)}` : '尚未检查'"
+            size="md"
+            :tone="system.online === false ? 'muted' : 'default'"
+          />
+          <MetricBlock
+            label="往返"
+            :value="system.latencyMs != null ? String(system.latencyMs) : '—'"
+            unit="ms"
+            size="md"
+          />
+        </div>
+
+        <p v-if="system.error" class="error-box">{{ system.error }}</p>
+
+        <div v-if="components.length" class="components">
+          <span class="label">组件</span>
+          <ul class="components__list">
+            <li v-for="[name, ok] in components" :key="name">
+              <span class="dot" :data-ok="ok" />
+              <span>{{ name }}</span>
+              <span class="caption">{{ ok ? '正常' : '异常' }}</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="rule rule--dash" />
+
+        <dl class="info">
+          <template v-for="row in infoRows" :key="row.label">
+            <dt class="caption">{{ row.label }}</dt>
+            <dd class="num">{{ row.value }}</dd>
+          </template>
+        </dl>
+
+        <template #footer>
+          <AppButton size="sm" :loading="system.checking" @click="probe">重新探测</AppButton>
+          <AppButton size="sm" variant="quiet" :loading="loadingInfo" @click="loadInfo">
+            读取系统信息
+          </AppButton>
+          <AppButton size="sm" variant="quiet" :loading="clearing" @click="clearCache">
+            清理服务端缓存
+          </AppButton>
+        </template>
+      </SurfacePanel>
     </div>
   </div>
 </template>
 
-<script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { useMessage, useDialog } from 'naive-ui'
-import GlassCard from '@/components/common/GlassCard.vue'
-import {
-  SaveOutline,
-  RefreshOutline,
-  TrashOutline
-} from '@vicons/ionicons5'
-import { useSettingsStore } from '@/stores/settings'
-
-const message = useMessage()
-const dialog = useDialog()
-const settingsStore = useSettingsStore()
-
-// 设置数据 - 从 store 初始化
-const settings = reactive({ ...settingsStore.settings })
-
-// 算法选项
-const algorithmOptions = [
-  { label: '集成深度学习', value: 'ensemble' },
-  { label: 'LSTM时序预测', value: 'lstm' },
-  { label: '自适应马尔可夫', value: 'markov' },
-  { label: 'Transformer', value: 'transformer' },
-  { label: '贝叶斯分析', value: 'bayesian' },
-  { label: '频率分析', value: 'frequency' }
-]
-
-// 更新间隔选项
-const updateIntervalOptions = [
-  { label: '30分钟', value: '30m' },
-  { label: '1小时', value: '1h' },
-  { label: '6小时', value: '6h' },
-  { label: '12小时', value: '12h' },
-  { label: '24小时', value: '24h' }
-]
-
-// 缓存策略选项
-const cacheStrategyOptions = [
-  { label: '1小时', value: '1h' },
-  { label: '12小时', value: '12h' },
-  { label: '24小时', value: '24h' },
-  { label: '7天', value: '7d' },
-  { label: '永久', value: 'forever' }
-]
-
-// 系统信息
-const systemInfo = reactive({
-  backendVersion: 'v1.5.0',
-  totalPeriods: 2756,
-  algorithmCount: 26,
-  lastUpdate: '2025-01-01 10:00:00'
-})
-
-// 保存设置
-const saveSettings = () => {
-  settingsStore.updateSettings(settings)
-  message.success('设置已保存')
-}
-
-// 重置设置
-const resetSettings = () => {
-  dialog.warning({
-    title: '确认重置',
-    content: '确定要恢复所有设置为默认值吗？',
-    positiveText: '确定',
-    negativeText: '取消',
-    onPositiveClick: () => {
-      settingsStore.resetSettings()
-      // 同步到本地状态
-      Object.assign(settings, settingsStore.settings)
-      message.success('设置已恢复默认值')
-    }
-  })
-}
-
-// 清除缓存
-const clearCache = () => {
-  dialog.warning({
-    title: '确认清除',
-    content: '确定要清除所有缓存数据吗？这包括预测历史和临时数据。',
-    positiveText: '确定',
-    negativeText: '取消',
-    onPositiveClick: () => {
-      settingsStore.clearCache()
-      message.success('缓存已清除')
-    }
-  })
-}
-</script>
-
 <style scoped>
-.settings-page {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  max-width: 900px;
+.setting {
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--rule-hair);
 }
 
-/* 设置区块 */
-.settings-section {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.setting:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
-.setting-item {
+.setting--inline {
+  padding: var(--s-3) 0;
+}
+
+.setting__head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border-default);
+  align-items: baseline;
+  gap: var(--s-3);
+  margin-bottom: var(--s-2);
 }
 
-.setting-item:last-child {
-  border-bottom: none;
-}
-
-.setting-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.setting-label {
-  font-size: 14px;
+.setting__label {
+  font-size: var(--fs-13);
   font-weight: 500;
-  color: var(--text-primary);
 }
 
-.setting-desc {
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
-/* 系统信息 */
-.system-info {
-  padding: 8px 0;
-}
-
-.info-grid {
+.setting--grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4);
 }
 
-.info-item {
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.service {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4);
+}
+
+.components {
+  margin-top: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.components__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.info-label {
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
-.info-value {
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.info-value.status-ok {
-  color: var(--neon-green);
-}
-
-/* 操作按钮 */
-.settings-actions {
+.components__list li {
   display: flex;
-  gap: 12px;
-  padding-top: 16px;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-12);
 }
 
-/* 响应式 */
-@media (max-width: 768px) {
-  .setting-item {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
+.info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 4px var(--s-4);
+  margin: var(--s-3) 0 0;
+}
 
-  .info-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
+.info dt {
+  color: var(--text-3);
+}
 
-  .settings-actions {
-    flex-direction: column;
+.info dd {
+  margin: 0;
+  font-size: var(--fs-12);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .setting--grid,
+  .service {
+    grid-template-columns: 1fr;
   }
 }
 </style>

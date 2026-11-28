@@ -1,40 +1,45 @@
-import request from './index'
-import type { ApiResponse, LotteryResult, DataStats } from '@/types'
+import { get, post } from './index'
+import type {
+  DataHistoryPage,
+  DataStats,
+  DataUpdateResult,
+  LotteryResult
+} from '@/types'
 
-// Data update response type
-export interface DataUpdateResult {
-  updated_count: number
-  total_periods: number
-  latest_issue: string | null
-  latest_date: string | null
-  source?: string | null
-  reason?: string | null
-  updated_at?: string | null
-  skipped?: boolean
-  message?: string
+interface CallOptions {
+  signal?: AbortSignal
+  timeout?: number
 }
 
-// Get latest lottery data
-export const getLatestData = () => {
-  return request.get<any, ApiResponse<LotteryResult>>('/data/latest')
+export const getLatestData = (opts: CallOptions = {}) =>
+  get<LotteryResult>('/data/latest', { signal: opts.signal })
+
+export interface HistoryQuery {
+  page?: number
+  pageSize?: number
+  q?: string
 }
 
-// Get history data with pagination
-export const getHistoryData = (page: number = 1, pageSize: number = 50) => {
-  return request.get<any, ApiResponse<{ records: LotteryResult[]; total: number; page: number; page_size: number }>>('/data/history', {
+/** 历史开奖分页；q 支持期号前缀或日期，服务端过滤全量而非最近 200 期 */
+export const getHistoryData = (
+  query: HistoryQuery = {},
+  opts: CallOptions = {}
+) =>
+  get<DataHistoryPage>('/data/history', {
     params: {
-      page,
-      page_size: pageSize
-    }
+      page: query.page ?? 1,
+      page_size: query.pageSize ?? 50,
+      ...(query.q ? { q: query.q } : {})
+    },
+    signal: opts.signal
   })
-}
 
-// Get data statistics
-export const getDataStats = () => {
-  return request.get<any, ApiResponse<DataStats>>('/data/stats')
-}
+export const getDataStats = (opts: CallOptions = {}) =>
+  get<DataStats>('/data/stats', { signal: opts.signal })
 
-// Update lottery data (crawl from official website)
-export const updateLotteryData = () => {
-  return request.post<any, ApiResponse<DataUpdateResult>>('/data/update')
-}
+/** 抓取官方最新数据（真实网络请求，可能耗时；不要假装瞬时完成） */
+export const updateLotteryData = (opts: CallOptions = {}) =>
+  post<DataUpdateResult>('/data/update', undefined, {
+    signal: opts.signal,
+    timeout: 120_000
+  })

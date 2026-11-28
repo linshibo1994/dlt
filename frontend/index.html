@@ -1,13 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F6F5F1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#191B17" media="(prefers-color-scheme: dark)" />
+    <meta
+      name="description"
+      content="大乐透工作台账：用真实开奖数据预测、回测与核对，所有数字都带来源。"
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link
+      rel="preload"
+      href="/fonts/ibm-plex-mono-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/ibm-plex-mono-600.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <title>工作台 · 大乐透工作台账</title>
   </head>
   <body>
     <div id="app"></div>
+    <noscript>这个页面需要 JavaScript 才能读取本地预测服务的数据。</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
